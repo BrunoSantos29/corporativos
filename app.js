@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const STORAGE_KEY = "estudio_bpmn_vale_v1";
+  const STORAGE_KEY = "estudio_bpmn_vale_v2";
 
   const LANES = [
     { id: "lane_sol", name: "Solicitante", y: 0, h: 145, bg: "#FFFFFF" },
@@ -146,9 +146,9 @@
         { id: "e11", from: "n_gw3", to: "n_end", label: "" }
       ],
       notes: [
-        { id: "nt1", targetId: "n_ai", x: 58, y: 210, category: "Melhoria", text: "Agente de IA reduz triagem manual antes do analista.", resolved: false },
-        { id: "nt2", targetId: "n_tri", x: 356, y: 365, category: "Alerta", text: "Gargalo de fila: timer de 8h escala para gestor.", resolved: false },
-        { id: "nt3", targetId: "n_dir", x: 700, y: 495, category: "Dúvida", text: "Timer interrompente de 2d: confirmar substituto.", resolved: false }
+        { id: "nt1", targetId: "n_ai", x: 58, y: 342, category: "Melhoria", text: "IA reduz triagem manual antes do analista.", resolved: false },
+        { id: "nt2", targetId: "n_tri", x: 342, y: 342, category: "Alerta", text: "Fila alta: timer 8h escala para gestor.", resolved: false },
+        { id: "nt3", targetId: "n_dir", x: 640, y: 495, category: "Dúvida", text: "Timer 2d: definir substituto de férias.", resolved: false }
       ]
     };
   }
@@ -198,7 +198,7 @@
   let selectedKind = "node";
   let activeTool = "select";
   let connectFromId = null;
-  let zoom = 1;
+  let zoom = window.innerWidth < 1500 ? 0.65 : 0.85;
   let simRunning = false;
   let simTimer = null;
   let tokens = [];
@@ -389,7 +389,7 @@
       model.notes.forEach((nt) => {
         const target = getNode(nt.targetId);
         if (!target) return;
-        layerAssoc.appendChild(svgEl("line", { x1: target.x, y1: target.y, x2: nt.x + 86, y2: nt.y + 30, stroke: "#C48A00", "stroke-width": 1.3, "stroke-dasharray": "4 4" }));
+        layerAssoc.appendChild(svgEl("line", { x1: target.x, y1: target.y, x2: nt.x + 96, y2: nt.y + 30, stroke: "#C48A00", "stroke-width": 1.3, "stroke-dasharray": "4 4" }));
       });
     }
 
@@ -518,19 +518,32 @@
       model.notes.forEach((nt) => {
         const g = svgEl("g", { class: "bpmn-node" + (selectedKind === "note" && selectedId === nt.id ? " selected" : ""), "data-id": nt.id, "data-kind": "note" });
         const isRes = nt.resolved;
-        g.appendChild(svgEl("rect", { x: nt.x, y: nt.y, width: 172, height: 60, rx: 6, fill: isRes ? "#F1F3F3" : "#FFFBEA", stroke: selectedKind === "note" && selectedId === nt.id ? "#047E7D" : (isRes ? "#B0BABA" : "#D1A21D"), "stroke-width": 1.5 }));
-        g.appendChild(svgEl("path", { d: `M ${nt.x + 12} ${nt.y} L ${nt.x} ${nt.y} L ${nt.x} ${nt.y + 60} L ${nt.x + 12} ${nt.y + 60}`, fill: "none", stroke: isRes ? "#5F6B6B" : "#7A5700", "stroke-width": 2.4 }));
+        const w = 192;
+        const words = nt.text.split(/\s+/).filter(Boolean);
+        const lines = [];
+        let cur = "";
+        words.forEach((wd) => {
+          if ((cur + " " + wd).trim().length <= 27) cur = (cur + " " + wd).trim();
+          else { if (cur) lines.push(cur); cur = wd; }
+        });
+        if (cur) lines.push(cur);
+        const shown = lines.slice(0, 3);
+        const h = Math.max(60, 26 + shown.length * 16);
+        g.appendChild(svgEl("rect", { x: nt.x, y: nt.y, width: w, height: h, rx: 6, fill: isRes ? "#F1F3F3" : "#FFFBEA", stroke: selectedKind === "note" && selectedId === nt.id ? "#047E7D" : (isRes ? "#B0BABA" : "#D1A21D"), "stroke-width": 1.5 }));
+        g.appendChild(svgEl("path", { d: `M ${nt.x + 12} ${nt.y} L ${nt.x} ${nt.y} L ${nt.x} ${nt.y + h} L ${nt.x + 12} ${nt.y + h}`, fill: "none", stroke: isRes ? "#5F6B6B" : "#7A5700", "stroke-width": 2.4 }));
         const tag = svgEl("text", { x: nt.x + 10, y: nt.y + 16, "font-size": "12", "font-weight": "700", fill: isRes ? "#5F6B6B" : (nt.category === "Alerta" ? "#B3261E" : "#7A5700") });
         tag.textContent = nt.category + (isRes ? " ✓" : "");
         g.appendChild(tag);
-        const s1 = nt.text.slice(0, 23) + (nt.text.length > 23 ? "…" : "");
-        const s2 = nt.text.length > 23 ? nt.text.slice(23, 45) + (nt.text.length > 45 ? "…" : "") : "";
-        const t1 = svgEl("text", { x: nt.x + 10, y: nt.y + 34, "font-size": "12", fill: "#3E4A4A" }); t1.textContent = s1; g.appendChild(t1);
-        if (s2) { const t2 = svgEl("text", { x: nt.x + 10, y: nt.y + 50, "font-size": "12", fill: "#3E4A4A" }); t2.textContent = s2; g.appendChild(t2); }
+        shown.forEach((ln, idx) => {
+          const tx = svgEl("text", { x: nt.x + 10, y: nt.y + 34 + idx * 16, "font-size": "12", fill: "#3E4A4A" });
+          tx.textContent = (idx === 2 && lines.length > 3) ? ln.slice(0, 24) + "…" : ln;
+          g.appendChild(tx);
+        });
         layerNotes.appendChild(g);
       });
     }
 
+    $("#zoom-readout").textContent = Math.round(zoom * 100) + "%";
     $("#nav-bottleneck-badge").textContent = String(analytics.criticalTasks.length);
     $("#nav-notes-badge").textContent = String(model.notes.filter((n) => !n.resolved).length);
     $("#sim-leadtime").textContent = fmtH(analytics.avgLeadTime);

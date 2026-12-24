@@ -506,7 +506,7 @@ html, body {
   border-radius: 6px;
   padding: 2px 6px;
   color: var(--vale-d);
-  min-width: 220px;
+  min-width: 290px;
   font-family: inherit;
 }
 #vale-bpmn-app .title-input:hover { border-color: #CED5D5; background: #FFFFFF; }
