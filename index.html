@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Estúdio BPMN · Fluxos de Início</title>
+  <meta name="description" content="Plataforma BPMN para desenho de fluxos de início com timers, gateways completos, e-mail, tarefa de agente de IA, notas, formulários, SLA, simulação de handoffs e exportação A4 a A0." />
+  <link rel="stylesheet" href="./styles.css" />
+  <style id="dynamic-print-style">@page { size: A3 landscape; margin: 10mm; }</style>
+</head>
+<body>
+  <div id="vale-bpmn-app">
+    <div class="vale-strip" aria-hidden="true"><div class="vale-strip-gold"></div></div>
+
+    <header class="app-header">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background: var(--vale);">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="5" cy="12" r="2.5"></circle>
+              <rect x="10" y="9" width="5.5" height="6" rx="1.2"></rect>
+              <path d="M18 12h3M7.5 12H10M15.5 12H18"></path>
+              <circle cx="20.5" cy="12" r="2" fill="#EDB111" stroke="#EDB111"></circle>
+            </svg>
+          </div>
+          <div class="sm-block leading-tight">
+            <div class="text-sm font-bold" style="color: var(--vale-d);">Estúdio BPMN</div>
+            <div class="text-xs" style="color: var(--mut);">Fluxos de início</div>
+          </div>
+        </div>
+
+        <div class="h-6 w-px sm-block" style="background: var(--bdr);"></div>
+
+        <nav class="flex items-center gap-1 overflow-x-auto" aria-label="Áreas da plataforma">
+          <button type="button" class="nav-tab" data-view="modeler" aria-selected="true">Modelador</button>
+          <button type="button" class="nav-tab" data-view="catalog" aria-selected="false">Fluxos de início</button>
+          <button type="button" class="nav-tab" data-view="simulation" aria-selected="false">
+            Simulação e gargalos
+            <span id="nav-bottleneck-badge" class="pill pill-err" style="padding: 1px 7px;">2</span>
+          </button>
+          <button type="button" class="nav-tab" data-view="notes" aria-selected="false">
+            Notas
+            <span id="nav-notes-badge" class="pill pill-warn" style="padding: 1px 7px;">3</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0 flex-wrap">
+        <button type="button" id="btn-save-json" class="btn btn-secondary" title="Baixar backup JSON de todos os fluxos">
+          <span class="lg-inline">Salvar</span> JSON
+        </button>
+        <label class="btn btn-secondary" title="Importar arquivo JSON salvo anteriormente" style="cursor: pointer;">
+          Importar
+          <input type="file" id="input-import-json" accept="application/json,.json" class="hidden" />
+        </label>
+        <button type="button" id="btn-open-form-preview" class="btn btn-secondary" title="Prévia do formulário da etapa">Formulário</button>
+        <button type="button" id="btn-export-print" class="btn btn-primary" title="Exportar ou imprimir em A4, A3, A2, A1 ou A0">
+          Exportar A4–A0
+        </button>
+        <button type="button" id="btn-export-xml" class="btn btn-secondary" title="Exportar XML BPMN 2.0 compatível com bpmn.io">
+          .bpmn
+        </button>
+        <button type="button" id="btn-header-sim" class="btn btn-gold">
+          <span id="btn-header-sim-label">Simular</span>
+        </button>
+        <div class="avatar sm-inline-flex" title="Bruno Santos">BS</div>
+      </div>
+    </header>
+
+    <div id="live-status" role="status" aria-live="polite" class="hidden px-4 py-2 text-xs font-semibold flex items-center justify-between" style="background: var(--gl); color: var(--ok); border-bottom: 1px solid var(--bdr);">
+      <span id="live-status-text"></span>
+      <button type="button" id="live-status-close" class="btn btn-ghost" style="padding: 2px 6px; font-size: 12px;">Fechar</button>
+    </div>
+
+    <!-- VIEW 1: MODELADOR BPMN -->
+    <section id="view-modeler" class="flex-1 flex flex-col min-w-0">
+      <div class="px-4 py-2 flex flex-wrap items-center justify-between gap-2" style="background: #FAFCFC; border-bottom: 1px solid var(--bdr);">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <span class="text-xs font-semibold uppercase tracking-wide" style="color: var(--mut);">Fluxo:</span>
+          <input id="process-title-input" type="text" value="Abertura de Demanda Corporativa" aria-label="Nome do fluxo de início" class="title-input" />
+          <span class="pill pill-ok" id="save-indicator">Salvo automaticamente</span>
+          <span class="pill pill-neu" id="pill-mode-indicator">Modo: Selecionar e mover</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer px-2 py-1 rounded-lg border bg-white" style="color: var(--txt2);">
+            <input type="checkbox" id="toggle-handoffs" checked /> Handoffs
+          </label>
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer px-2 py-1 rounded-lg border bg-white" style="color: var(--txt2);">
+            <input type="checkbox" id="toggle-heatmap" checked /> SLA
+          </label>
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer px-2 py-1 rounded-lg border bg-white" style="color: var(--txt2);">
+            <input type="checkbox" id="toggle-timers" checked /> Timers
+          </label>
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer px-2 py-1 rounded-lg border bg-white" style="color: var(--txt2);">
+            <input type="checkbox" id="toggle-notes" checked /> Notas
+          </label>
+          <div class="flex items-center gap-1 border rounded-lg px-1 py-0.5 bg-white">
+            <button type="button" id="btn-zoom-out" class="btn btn-ghost" style="padding: 3px 7px;" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
+            <span id="zoom-readout" class="text-xs font-semibold tabular-nums px-1" style="color: var(--txt2); min-width: 40px; text-align: center;">100%</span>
+            <button type="button" id="btn-zoom-in" class="btn btn-ghost" style="padding: 3px 7px;" title="Aumentar zoom" aria-label="Aumentar zoom">+</button>
+          </div>
+          <button type="button" id="btn-reset-layout" class="btn btn-secondary" style="padding: 5px 10px; font-size: 12px;">Restaurar exemplo</button>
+        </div>
+      </div>
+
+      <div class="studio-grid">
+        <aside class="palette-bar" aria-label="Paleta de elementos BPMN">
+          <button type="button" class="tool-btn" data-tool="select" aria-pressed="true" title="Selecionar e mover">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3l14 9-6 1.5L10.5 20 5 3z"></path></svg>
+          </button>
+          <button type="button" class="tool-btn" data-tool="connect" aria-pressed="false" title="Conectar elementos (seta de fluxo)">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18L18 6"></path><polyline points="11 6 18 6 18 13"></polyline></svg>
+          </button>
+
+          <div class="sm-block w-7 h-px my-0.5" style="background: var(--bdr);"></div>
+
+          <button type="button" class="tool-btn" data-tool="start" aria-pressed="false" title="Evento de Início">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#047E7D" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle></svg>
+          </button>
+          <button type="button" class="tool-btn" data-tool="timerEvent" aria-pressed="false" title="Evento de Timer (Espera / Agendamento)">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7A5700" stroke-width="1.8" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.5"></circle>
+              <circle cx="12" cy="12" r="6"></circle>
+              <path d="M12 8.5V12l2.5 1.8" stroke-linecap="round"></path>
+            </svg>
+          </button>
+          <button type="button" class="tool-btn" data-tool="end" aria-pressed="false" title="Evento de Fim">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#033E3D" stroke-width="3.5" aria-hidden="true"><circle cx="12" cy="12" r="7.5"></circle></svg>
+          </button>
+
+          <div class="sm-block w-7 h-px my-0.5" style="background: var(--bdr);"></div>
+
+          <button type="button" class="tool-btn" data-tool="userTask" aria-pressed="false" title="Tarefa de Usuário">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <rect x="2.5" y="5" width="19" height="14" rx="3"></rect>
+              <circle cx="8" cy="10" r="1.5"></circle>
+              <path d="M5.6 14.8c.5-1.3 1.4-1.9 2.4-1.9s1.9.6 2.4 1.9"></path>
+            </svg>
+          </button>
+          <button type="button" class="tool-btn" data-tool="serviceTask" aria-pressed="false" title="Tarefa de Sistema / Automação">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <rect x="2.5" y="5" width="19" height="14" rx="3"></rect>
+              <circle cx="8.2" cy="10.2" r="1.9"></circle>
+              <path d="M8.2 7.2v.9M8.2 12.3v.9M5.2 10.2h.9M10.3 10.2h.9"></path>
+            </svg>
+          </button>
+          <button type="button" class="tool-btn" data-tool="aiAgentTask" aria-pressed="false" title="Tarefa de Agente de IA">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#033E3D" stroke-width="1.9" aria-hidden="true">
+              <rect x="2.5" y="5" width="19" height="14" rx="3" fill="#E0F2F1"></rect>
+              <path d="M12 8.2l1.1 2.5 2.5 1.1-2.5 1.1L12 15.4l-1.1-2.5-2.5-1.1 2.5-1.1z" fill="#EDB111" stroke="#033E3D" stroke-width="1"></path>
+            </svg>
+          </button>
+          <button type="button" class="tool-btn" data-tool="emailTask" aria-pressed="false" title="Tarefa de E-mail (Enviar ou Receber)">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#047E7D" stroke-width="1.9" aria-hidden="true">
+              <rect x="2.5" y="5" width="19" height="14" rx="3"></rect>
+              <path d="M5.5 9.2l6.5 4.4 6.5-4.4"></path>
+              <rect x="5.5" y="8.8" width="13" height="6.8" rx="1"></rect>
+            </svg>
+          </button>
+
+          <div class="sm-block w-7 h-px my-0.5" style="background: var(--bdr);"></div>
+
+          <button type="button" class="tool-btn" id="btn-gateway-menu" aria-haspopup="menu" aria-expanded="false" aria-pressed="false" title="Todos os Gateways BPMN">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7A5700" stroke-width="2" aria-hidden="true">
+              <polygon points="12 3 21 12 12 21 3 12" fill="#FDF4D8"></polygon>
+              <path d="M9.5 9.5l5 5M14.5 9.5l-5 5"></path>
+            </svg>
+            <span class="tool-caret" aria-hidden="true"></span>
+          </button>
+
+          <div class="sm-block w-7 h-px my-0.5" style="background: var(--bdr);"></div>
+
+          <button type="button" class="tool-btn" data-tool="note" aria-pressed="false" title="Nota / Anotação no canvas">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#7A5700" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9l5-5V5a2 2 0 0 0-2-2z"></path>
+              <path d="M14 21v-5h5M8 9h8M8 13h5"></path>
+            </svg>
+          </button>
+        </aside>
+
+        <div id="gateway-popover" class="gateway-popover hidden" role="menu" aria-label="Escolher tipo de Gateway BPMN">
+          <div class="px-2 py-1 text-xs font-bold uppercase tracking-wide" style="color: var(--mut);">Todos os Gateways BPMN</div>
+          <button type="button" class="gateway-option" role="menuitem" data-gw="gatewayExclusive">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#7A5700" stroke-width="2"><polygon points="12 2 22 12 12 22 2 12" fill="#FDF4D8"></polygon><path d="M9 9l6 6M15 9l-6 6"></path></svg>
+            <div><div class="font-bold">Exclusivo (XOR)</div><div class="text-xs" style="color: var(--mut);">Apenas 1 caminho seguido</div></div>
+          </button>
+          <button type="button" class="gateway-option" role="menuitem" data-gw="gatewayParallel">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#7A5700" stroke-width="2"><polygon points="12 2 22 12 12 22 2 12" fill="#FDF4D8"></polygon><path d="M12 7v10M7 12h10"></path></svg>
+            <div><div class="font-bold">Paralelo (AND)</div><div class="text-xs" style="color: var(--mut);">Todos os caminhos juntos</div></div>
+          </button>
+          <button type="button" class="gateway-option" role="menuitem" data-gw="gatewayInclusive">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#7A5700" stroke-width="2"><polygon points="12 2 22 12 12 22 2 12" fill="#FDF4D8"></polygon><circle cx="12" cy="12" r="4.5"></circle></svg>
+            <div><div class="font-bold">Inclusivo (OR)</div><div class="text-xs" style="color: var(--mut);">1 ou mais caminhos</div></div>
+          </button>
+          <button type="button" class="gateway-option" role="menuitem" data-gw="gatewayEventBased">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#7A5700" stroke-width="1.6"><polygon points="12 2 22 12 12 22 2 12" fill="#FDF4D8" stroke-width="2"></polygon><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="3.4"></circle><polygon points="12,9.8 14,11.3 13.2,13.6 10.8,13.6 10,11.3"></polygon></svg>
+            <div><div class="font-bold">Baseado em Eventos</div><div class="text-xs" style="color: var(--mut);">Aguarda e-mail, timer ou sinal</div></div>
+          </button>
+          <button type="button" class="gateway-option" role="menuitem" data-gw="gatewayComplex">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#7A5700" stroke-width="2"><polygon points="12 2 22 12 12 22 2 12" fill="#FDF4D8"></polygon><path d="M12 7.5v9M7.5 12h9M8.8 8.8l6.4 6.4M15.2 8.8l-6.4 6.4" stroke-width="1.6"></path></svg>
+            <div><div class="font-bold">Complexo (*)</div><div class="text-xs" style="color: var(--mut);">Regra avançada de combinação</div></div>
+          </button>
+        </div>
+
+        <div class="canvas-wrap flex flex-col" id="canvas-wrap">
+          <div class="sticky top-2 left-2 z-10 flex flex-wrap items-center gap-2 mx-3 mt-2.5 px-3 py-2 rounded-xl border" style="background: rgba(255,255,255,0.96); width: fit-content; max-width: calc(100% - 24px);">
+            <button type="button" id="btn-sim-play" class="btn btn-gold" style="padding: 5px 11px; font-size: 12px;"><span id="sim-play-text">Iniciar simulação</span></button>
+            <button type="button" id="btn-sim-stop" class="btn btn-secondary" style="padding: 5px 10px; font-size: 12px;">Reiniciar</button>
+            <div class="h-5 w-px" style="background: var(--bdr);"></div>
+            <label class="inline-flex items-center gap-1.5 text-xs" style="color: var(--mut);">
+              Volume:
+              <select id="sim-volume" class="field-select" style="width: auto; padding: 3px 6px; font-size: 12px;">
+                <option value="15">15 casos</option>
+                <option value="30" selected>30 casos</option>
+                <option value="60">60 casos</option>
+              </select>
+            </label>
+            <label class="inline-flex items-center gap-1.5 text-xs" style="color: var(--mut);">
+              Vel.:
+              <select id="sim-speed" class="field-select" style="width: auto; padding: 3px 6px; font-size: 12px;">
+                <option value="1">1x</option>
+                <option value="2" selected>2x</option>
+                <option value="4">4x</option>
+              </select>
+            </label>
+            <div class="h-5 w-px md-block" style="background: var(--bdr);"></div>
+            <div class="text-xs font-semibold tabular-nums flex items-center gap-3" style="color: var(--vale-d);">
+              <span>Andamento: <strong id="sim-progress">0/30</strong></span>
+              <span>Lead time: <strong id="sim-leadtime">36,2 h</strong></span>
+              <span class="pill pill-err" id="sim-handoff-chip">4 handoffs</span>
+            </div>
+          </div>
+
+          <div id="tool-hint-banner" class="hidden mx-3 mt-2 px-3 py-1.5 rounded-lg text-xs font-semibold" style="background: var(--gold-lt); color: var(--gold-tx); border: 1px solid #F0D98D; width: fit-content;"></div>
+
+          <div class="p-3 flex-1">
+            <svg id="bpmn-svg" viewBox="0 0 1320 600" width="1320" height="600" role="img" aria-label="Diagrama BPMN interativo com raias, timers, gateways, e-mail, agente de IA e notas" style="display: block; background: #FFFFFF; border: 1px solid var(--bdr); border-radius: 10px;">
+              <defs>
+                <marker id="arrow-normal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#444E4E"></path></marker>
+                <marker id="arrow-handoff" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#C48A00"></path></marker>
+                <marker id="arrow-rework" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#B3261E"></path></marker>
+              </defs>
+              <g id="layer-lanes"></g>
+              <g id="layer-edges"></g>
+              <g id="layer-associations"></g>
+              <g id="layer-nodes"></g>
+              <g id="layer-notes"></g>
+              <g id="layer-tokens"></g>
+            </svg>
+          </div>
+
+          <div class="px-4 pb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs" style="color: var(--mut);">
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full inline-block" style="background: var(--vale);"></span> Início / Ok</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block" style="background: #E0F2F1; border: 1px solid var(--vale-d);"></span> Agente de IA</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full inline-block" style="background: #FDF4D8; border: 1.5px solid #7A5700;"></span> Timer acoplado</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full inline-block" style="background: var(--gold);"></span> Handoff / Atenção</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full inline-block" style="background: var(--err);"></span> Gargalo / Retrabalho</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded border inline-block" style="background: #FFFBEA; border-color: #C48A00; border-style: dashed;"></span> Nota</span>
+          </div>
+        </div>
+
+        <aside class="inspector-pane" aria-label="Propriedades do elemento selecionado">
+          <div class="px-3.5 py-2.5 flex items-center justify-between gap-2" style="background: var(--vale-d); color: #FFFFFF;">
+            <div class="min-w-0">
+              <div class="text-xs opacity-80" id="inspector-type-label">Tarefa de usuário</div>
+              <div class="text-sm font-bold truncate" id="inspector-title">Validar escopo e SLA</div>
+            </div>
+            <span class="pill" id="inspector-status-pill" style="background: var(--err-bg); color: var(--err);">Gargalo</span>
+          </div>
+
+          <div class="inspector-tablist" role="tablist" aria-label="Abas de configuração da etapa">
+            <button type="button" role="tab" class="inspector-tab" id="tab-btn-general" data-tab="general" aria-selected="true">Geral e Timer</button>
+            <button type="button" role="tab" class="inspector-tab" id="tab-btn-form" data-tab="form" aria-selected="false">Formulário <span id="tab-form-count" class="text-xs opacity-75">(2)</span></button>
+            <button type="button" role="tab" class="inspector-tab" id="tab-btn-notes" data-tab="notes" aria-selected="false">Notas <span id="tab-notes-count" class="text-xs opacity-75">(1)</span></button>
+            <button type="button" role="tab" class="inspector-tab" id="tab-btn-handoff" data-tab="handoff" aria-selected="false">Handoff</button>
+          </div>
+
+          <div class="inspector-body">
+            <div role="tabpanel" id="panel-general" aria-labelledby="tab-btn-general" class="space-y-3">
+              <div id="prop-common-top" class="space-y-3">
+                <div>
+                  <label class="field-label" for="prop-name">Nome da etapa: *</label>
+                  <input id="prop-name" class="field-input" type="text" />
+                </div>
+                <div>
+                  <label class="field-label" for="prop-desc">Descrição e objetivo:</label>
+                  <textarea id="prop-desc" class="field-textarea" rows="2"></textarea>
+                </div>
+                <div>
+                  <label class="field-label" for="prop-lane">Raia / Área responsável: *</label>
+                  <select id="prop-lane" class="field-select"></select>
+                </div>
+              </div>
+
+              <div id="prop-gateway-box" class="hidden p-3 rounded-xl border space-y-2" style="background: var(--gold-lt); border-color: #EBD48B;">
+                <div class="text-xs font-bold uppercase tracking-wide" style="color: var(--gold-tx);">Tipo de Gateway BPMN</div>
+                <select id="prop-gw-type" class="field-select">
+                  <option value="gatewayExclusive">Exclusivo (XOR): apenas 1 caminho</option>
+                  <option value="gatewayParallel">Paralelo (AND): todos em paralelo</option>
+                  <option value="gatewayInclusive">Inclusivo (OR): 1 ou mais caminhos</option>
+                  <option value="gatewayEventBased">Baseado em Eventos</option>
+                  <option value="gatewayComplex">Complexo (*): regra combinada</option>
+                </select>
+              </div>
+
+              <div id="prop-email-box" class="hidden p-3 rounded-xl border space-y-2" style="background: #F0F9F8; border-color: #B6DFDC;">
+                <div class="text-xs font-bold uppercase tracking-wide" style="color: var(--vale-d);">Configuração de E-mail</div>
+                <div>
+                  <label class="field-label" for="prop-email-dir">Direção:</label>
+                  <select id="prop-email-dir" class="field-select">
+                    <option value="send">Enviar e-mail (envelope cheio)</option>
+                    <option value="receive">Receber / aguardar e-mail</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="prop-email-to">Para (e-mail ou variável):</label>
+                  <input id="prop-email-to" class="field-input" type="text" placeholder="solicitante@vale.com" />
+                </div>
+                <div>
+                  <label class="field-label" for="prop-email-subject">Assunto:</label>
+                  <input id="prop-email-subject" class="field-input" type="text" placeholder="[BPM] Demanda iniciada #{{id}}" />
+                </div>
+                <div>
+                  <label class="field-label" for="prop-email-body">Modelo da mensagem:</label>
+                  <textarea id="prop-email-body" class="field-textarea" rows="2"></textarea>
+                </div>
+              </div>
+
+              <div id="prop-ai-box" class="hidden p-3 rounded-xl border space-y-2" style="background: #E0F2F1; border-color: #047E7D;">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wide" style="color: var(--vale-d);">Configuração do Agente de IA</span>
+                  <span class="pill pill-vale" style="font-size: 11px;">IA</span>
+                </div>
+                <div>
+                  <label class="field-label" for="prop-ai-model">Plataforma / Modelo:</label>
+                  <select id="prop-ai-model" class="field-select">
+                    <option value="Copilot Studio">Copilot Studio (Microsoft 365)</option>
+                    <option value="Gemini Corporativo">Gemini Corporativo</option>
+                    <option value="Power Automate AI Builder">Power Automate AI Builder</option>
+                    <option value="Agente Interno (API)">Agente Interno (API)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="prop-ai-action">Ação principal do agente:</label>
+                  <select id="prop-ai-action" class="field-select">
+                    <option value="Validar anexos e escopo">Validar anexos e escopo</option>
+                    <option value="Classificar prioridade e SLA">Classificar prioridade e SLA</option>
+                    <option value="Extrair dados de documentos">Extrair dados de documentos</option>
+                    <option value="Resumir solicitação">Resumir solicitação</option>
+                    <option value="Sugerir roteamento">Sugerir roteamento</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="prop-ai-prompt">Prompt / Instrução:</label>
+                  <textarea id="prop-ai-prompt" class="field-textarea" rows="3" placeholder="Descreva o que o agente deve verificar e retornar."></textarea>
+                </div>
+              </div>
+
+              <div id="prop-node-metrics-box" class="space-y-3">
+                <hr />
+                <div class="text-xs font-bold uppercase tracking-wide" style="color: var(--vale-d);">Responsável</div>
+                <div class="grid grid-cols-1 gap-2">
+                  <div>
+                    <label class="field-label" for="prop-owner-name">Nome ou papel:</label>
+                    <input id="prop-owner-name" class="field-input" type="text" />
+                  </div>
+                  <div>
+                    <label class="field-label" for="prop-owner-email">E-mail corporativo:</label>
+                    <input id="prop-owner-email" class="field-input" type="email" />
+                  </div>
+                </div>
+
+                <hr />
+                <div class="text-xs font-bold uppercase tracking-wide" style="color: var(--vale-d);">Timer de tempo no objeto</div>
+                <div class="p-3 rounded-xl border space-y-2" style="background: #FFFDF4; border-color: #EBD48B;">
+                  <label class="inline-flex items-center gap-2 text-xs font-bold cursor-pointer" style="color: var(--gold-tx);">
+                    <input type="checkbox" id="prop-timer-enabled" /> Ativar Timer acoplado nesta etapa
+                  </label>
+                  <div id="prop-timer-fields" class="space-y-2">
+                    <div class="grid grid-cols-2 gap-2">
+                      <div>
+                        <label class="field-label" for="prop-timer-value">Tempo limite:</label>
+                        <input id="prop-timer-value" class="field-input" type="number" min="1" step="1" />
+                      </div>
+                      <div>
+                        <label class="field-label" for="prop-timer-unit">Unidade:</label>
+                        <select id="prop-timer-unit" class="field-select">
+                          <option value="min">minutos</option>
+                          <option value="h" selected>horas</option>
+                          <option value="d">dias úteis</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div>
+                      <label class="field-label" for="prop-timer-action">Ao estourar o timer:</label>
+                      <select id="prop-timer-action" class="field-select">
+                        <option value="Escalonar gestor">Escalonar para gestor</option>
+                        <option value="Enviar e-mail de alerta">Enviar e-mail de alerta</option>
+                        <option value="Cobrar no Teams">Cobrar responsável no Teams</option>
+                        <option value="Devolver etapa">Devolver para etapa anterior</option>
+                      </select>
+                    </div>
+                    <label class="inline-flex items-center gap-2 text-xs cursor-pointer" style="color: var(--txt2);">
+                      <input type="checkbox" id="prop-timer-interrupt" /> Interrompente (cancela a etapa ao vencer)
+                    </label>
+                  </div>
+                </div>
+
+                <hr />
+                <div class="text-xs font-bold uppercase tracking-wide" style="color: var(--vale-d);">SLA e simulação</div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="field-label" for="prop-sla">SLA alvo (h):</label>
+                    <input id="prop-sla" class="field-input" type="number" min="0" step="0.5" />
+                  </div>
+                  <div>
+                    <label class="field-label" for="prop-exec-time">Execução (h):</label>
+                    <input id="prop-exec-time" class="field-input" type="number" min="0" step="0.2" />
+                  </div>
+                  <div>
+                    <label class="field-label" for="prop-queue-time">Fila / Espera (h):</label>
+                    <input id="prop-queue-time" class="field-input" type="number" min="0" step="0.5" />
+                  </div>
+                  <div>
+                    <label class="field-label" for="prop-capacity">Capacidade:</label>
+                    <input id="prop-capacity" class="field-input" type="number" min="1" step="1" />
+                  </div>
+                </div>
+              </div>
+
+              <div id="prop-node-note-panel" class="hidden space-y-2">
+                <label class="field-label" for="prop-note-category">Categoria da nota:</label>
+                <select id="prop-note-category" class="field-select">
+                  <option value="Regra">Regra de negócio</option>
+                  <option value="Dúvida">Dúvida / Pendência</option>
+                  <option value="Melhoria">Melhoria</option>
+                  <option value="Alerta">Alerta de gargalo</option>
+                </select>
+                <label class="field-label" for="prop-note-text">Texto da anotação:</label>
+                <textarea id="prop-note-text" class="field-textarea" rows="4"></textarea>
+                <label class="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                  <input type="checkbox" id="prop-note-resolved" /> Marcar nota como resolvida
+                </label>
+              </div>
+
+              <div class="pt-2 flex items-center justify-between gap-2">
+                <button type="button" id="btn-add-note-to-node" class="btn btn-secondary" style="font-size: 12px;">+ Anexar nota</button>
+                <button type="button" id="btn-delete-selected" class="btn btn-danger" style="font-size: 12px;">Remover</button>
+              </div>
+            </div>
+
+            <div role="tabpanel" id="panel-form" aria-labelledby="tab-btn-form" hidden class="space-y-3">
+              <div class="text-xs" style="color: var(--mut);">Monte o formulário que dispara ou conclui esta etapa.</div>
+              <div id="form-fields-list" class="space-y-2"></div>
+              <div class="rounded-xl p-3 space-y-2 border" style="background: var(--bg);">
+                <div class="text-xs font-bold" style="color: var(--vale-d);">Adicionar novo campo</div>
+                <div>
+                  <label class="field-label" for="new-field-label">Rótulo do campo: *</label>
+                  <input id="new-field-label" class="field-input" type="text" placeholder="Ex.: Centro de custo" />
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="field-label" for="new-field-type">Tipo:</label>
+                    <select id="new-field-type" class="field-select">
+                      <option value="texto">Texto curto</option>
+                      <option value="paragrafo">Texto longo</option>
+                      <option value="numero">Número</option>
+                      <option value="data">Data</option>
+                      <option value="selecao">Lista suspensa</option>
+                      <option value="pessoa">Pessoa (e-mail)</option>
+                      <option value="booleano">Sim / Não</option>
+                      <option value="anexo">Anexo</option>
+                    </select>
+                  </div>
+                  <div class="flex items-end pb-1.5">
+                    <label class="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
+                      <input type="checkbox" id="new-field-req" checked /> Obrigatório
+                    </label>
+                  </div>
+                </div>
+                <button type="button" id="btn-add-form-field" class="btn btn-primary w-full">Adicionar campo</button>
+              </div>
+              <button type="button" id="btn-preview-node-form" class="btn btn-gold w-full">Testar formulário desta etapa</button>
+            </div>
+
+            <div role="tabpanel" id="panel-notes" aria-labelledby="tab-btn-notes" hidden class="space-y-3">
+              <div class="text-xs" style="color: var(--mut);">Anotações vinculadas a esta etapa no diagrama.</div>
+              <div id="inspector-notes-list" class="space-y-2"></div>
+              <div class="rounded-xl p-3 space-y-2 border" style="background: #FFFBEA; border-color: #EBD48B;">
+                <div class="text-xs font-bold" style="color: var(--gold-tx);">Nova nota vinculada</div>
+                <select id="new-note-cat" class="field-select" aria-label="Categoria da nova nota">
+                  <option value="Regra">Regra de negócio</option>
+                  <option value="Dúvida">Dúvida / Pendência</option>
+                  <option value="Melhoria">Melhoria</option>
+                  <option value="Alerta">Alerta de gargalo</option>
+                </select>
+                <textarea id="new-note-text" class="field-textarea" rows="3" placeholder="Ex.: Validar regra com a diretoria."></textarea>
+                <button type="button" id="btn-create-linked-note" class="btn btn-gold w-full">Adicionar nota ao diagrama</button>
+              </div>
+            </div>
+
+            <div role="tabpanel" id="panel-handoff" aria-labelledby="tab-btn-handoff" hidden class="space-y-3">
+              <div id="inspector-handoff-content" class="space-y-3"></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- VIEW 2: CATÁLOGO DE FLUXOS -->
+    <section id="view-catalog" class="hidden flex-1 p-4 sm-p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-bold" style="color: var(--vale-d);">Fluxos de início</h1>
+          <p class="text-sm" style="color: var(--mut);">Seus fluxos ficam salvos localmente no navegador. Use Salvar JSON para backup ou compartilhamento.</p>
+        </div>
+        <button type="button" id="btn-new-flow" class="btn btn-primary">+ Novo fluxo de início</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 p-3 rounded-xl border bg-white">
+        <input id="catalog-search" type="search" class="field-input" placeholder="Buscar por nome ou área..." style="max-width: 300px;" aria-label="Buscar fluxos de início" />
+        <div class="flex flex-wrap items-center gap-1.5" id="catalog-chips">
+          <button type="button" class="btn btn-primary" data-filter="todos" style="border-radius: 9999px; font-size: 12px;">Todos</button>
+          <button type="button" class="btn btn-secondary" data-filter="Ativo" style="border-radius: 9999px; font-size: 12px;">Em modelagem</button>
+          <button type="button" class="btn btn-secondary" data-filter="Gargalo" style="border-radius: 9999px; font-size: 12px;">Com gargalos</button>
+          <button type="button" class="btn btn-secondary" data-filter="Validado" style="border-radius: 9999px; font-size: 12px;">Validados</button>
+        </div>
+      </div>
+      <div id="catalog-grid" class="grid grid-cols-1 md-grid-cols-2 lg-grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- VIEW 3: SIMULAÇÃO E GARGALOS -->
+    <section id="view-simulation" class="hidden flex-1 p-4 sm-p-6 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-bold" style="color: var(--vale-d);">Simulação de fluxo, handoffs e gargalos</h1>
+          <p class="text-sm" style="color: var(--mut);">Compare o impacto dos handoffs, timers de SLA e automação com Agente de IA no tempo total.</p>
+        </div>
+        <button type="button" id="btn-go-animate" class="btn btn-gold">Ver tokens correndo no diagrama</button>
+      </div>
+      <div class="p-4 rounded-xl border bg-white grid grid-cols-1 md-grid-cols-4 gap-4 items-end">
+        <div>
+          <label class="field-label" for="scenario-volume">Demandas por semana: <strong id="lbl-scenario-volume">30</strong></label>
+          <input id="scenario-volume" type="range" min="10" max="100" step="5" value="30" class="w-full" />
+        </div>
+        <div>
+          <label class="field-label" for="scenario-rework">Taxa de devolução: <strong id="lbl-scenario-rework">25%</strong></label>
+          <input id="scenario-rework" type="range" min="0" max="60" step="5" value="25" class="w-full" />
+        </div>
+        <div>
+          <label class="field-label" for="scenario-handoff-cost">Espera por handoff: <strong id="lbl-scenario-handoff-cost">4,0 h</strong></label>
+          <input id="scenario-handoff-cost" type="range" min="0" max="12" step="0.5" value="4" class="w-full" />
+        </div>
+        <button type="button" id="btn-apply-optimized" class="btn btn-primary w-full">Simular cenário otimizado</button>
+      </div>
+      <div class="grid grid-cols-2 lg-grid-cols-4 gap-3" id="sim-kpis-grid"></div>
+      <div class="grid grid-cols-1 lg-grid-cols-2 gap-4">
+        <div class="p-4 rounded-xl border bg-white space-y-3">
+          <h2 class="text-sm font-bold" style="color: var(--vale-d);">Tempo por etapa (execução vs. fila)</h2>
+          <div id="sim-bars-chart" class="space-y-3"></div>
+        </div>
+        <div class="p-4 rounded-xl border bg-white space-y-3">
+          <h2 class="text-sm font-bold" style="color: var(--vale-d);">Diagnóstico automático de gargalos</h2>
+          <div id="sim-recommendations" class="space-y-2.5"></div>
+        </div>
+      </div>
+      <div class="rounded-xl border bg-white overflow-hidden">
+        <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-2" style="background: var(--vale-d); color: #FFFFFF; border-bottom: 3px solid var(--gold);">
+          <h2 class="text-sm font-bold">Mapa de handoffs detectados</h2>
+          <span class="text-xs opacity-90">Inclui transições entre raias e retornos de retrabalho.</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr style="background: #FAFCFC; border-bottom: 1px solid var(--bdr); color: var(--mut);">
+                <th class="py-2.5 px-4 font-semibold">Origem</th>
+                <th class="py-2.5 px-4 font-semibold">Destino</th>
+                <th class="py-2.5 px-4 font-semibold">Troca de área</th>
+                <th class="py-2.5 px-4 font-semibold">Tipo</th>
+                <th class="py-2.5 px-4 font-semibold">Volume est.</th>
+                <th class="py-2.5 px-4 font-semibold">Espera média</th>
+                <th class="py-2.5 px-4 font-semibold">Status</th>
+              </tr>
+            </thead>
+            <tbody id="handoffs-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: CENTRAL DE NOTAS -->
+    <section id="view-notes" class="hidden flex-1 p-4 sm-p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-bold" style="color: var(--vale-d);">Notas e anotações do processo</h1>
+          <p class="text-sm" style="color: var(--mut);">Regras de negócio, dúvidas e alertas vinculados às etapas do diagrama.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <select id="notes-filter-cat" class="field-select" style="width: auto;" aria-label="Filtrar notas por categoria">
+            <option value="todas">Todas as categorias</option>
+            <option value="Regra">Regra de negócio</option>
+            <option value="Dúvida">Dúvida / Pendência</option>
+            <option value="Melhoria">Melhoria</option>
+            <option value="Alerta">Alerta de gargalo</option>
+          </select>
+          <button type="button" id="btn-notes-new-shortcut" class="btn btn-gold">+ Nova nota no diagrama</button>
+        </div>
+      </div>
+      <div id="all-notes-grid" class="grid grid-cols-1 md-grid-cols-2 lg-grid-cols-3 gap-4"></div>
+    </section>
+
+    <footer class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs bg-white border-t" style="color: var(--mut);">
+      <div class="flex items-center gap-2">
+        <strong style="color: var(--vale-d);">Estúdio BPMN</strong>
+        <span class="w-1.5 h-1.5 rounded-full inline-block" style="background: var(--gold);"></span>
+        <span>MVP online: Timers, Gateways completos, E-mail, Agente de IA e Exportação A4–A0</span>
+      </div>
+      <div>Referência: bpmn.io · Padrão visual Vale</div>
+    </footer>
+
+    <!-- DIALOG 1: EXPORTAR A4-A0 -->
+    <dialog id="dialog-export-print" closedby="any" aria-labelledby="dlg-print-title">
+      <div class="px-4 py-3 flex items-center justify-between" style="background: var(--vale-d); color: #FFFFFF; border-bottom: 3px solid var(--gold);">
+        <div>
+          <h1 id="dlg-print-title" class="text-sm font-bold">Exportar fluxo para impressão e plotagem (A4, A3, A2, A1, A0)</h1>
+          <div class="text-xs opacity-85">Escolha o formato da folha, orientação e conteúdo.</div>
+        </div>
+        <button type="button" class="btn btn-ghost" data-close-dialog="dialog-export-print" aria-label="Fechar exportação" style="color: #FFFFFF;">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto grid grid-cols-1 md-grid-cols-12 gap-4">
+        <div class="md-col-span-5 space-y-3">
+          <div>
+            <label class="field-label" for="exp-paper">Formato da folha:</label>
+            <select id="exp-paper" class="field-select">
+              <option value="A4">A4 (210 × 297 mm)</option>
+              <option value="A3" selected>A3 (297 × 420 mm)</option>
+              <option value="A2">A2 (420 × 594 mm)</option>
+              <option value="A1">A1 (594 × 841 mm)</option>
+              <option value="A0">A0 (841 × 1189 mm)</option>
+              <option value="custom">Personalizado (mm)</option>
+            </select>
+          </div>
+          <div id="exp-custom-size" class="hidden grid grid-cols-2 gap-2">
+            <div>
+              <label class="field-label" for="exp-custom-w">Largura (mm):</label>
+              <input id="exp-custom-w" class="field-input" type="number" value="500" min="100" max="3000" />
+            </div>
+            <div>
+              <label class="field-label" for="exp-custom-h">Altura (mm):</label>
+              <input id="exp-custom-h" class="field-input" type="number" value="350" min="100" max="3000" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="field-label" for="exp-orient">Orientação:</label>
+              <select id="exp-orient" class="field-select">
+                <option value="landscape" selected>Paisagem</option>
+                <option value="portrait">Retrato</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="exp-dpi">Qualidade PNG:</label>
+              <select id="exp-dpi" class="field-select">
+                <option value="1.5">Padrão (tela)</option>
+                <option value="2.5" selected>Alta (A3/A4)</option>
+                <option value="3.5">Plotagem (A2–A0)</option>
+              </select>
+            </div>
+          </div>
+          <fieldset class="space-y-1.5 pt-1">
+            <legend class="text-xs font-bold uppercase tracking-wide mb-1" style="color: var(--vale-d);">Incluir na folha</legend>
+            <label class="flex items-center gap-2 text-xs"><input type="checkbox" id="exp-inc-header" checked /> Cabeçalho Vale (título e data)</label>
+            <label class="flex items-center gap-2 text-xs"><input type="checkbox" id="exp-inc-legend" checked /> Legenda BPMN</label>
+            <label class="flex items-center gap-2 text-xs"><input type="checkbox" id="exp-inc-metrics" checked /> Resumo de SLA e gargalos</label>
+            <label class="flex items-center gap-2 text-xs"><input type="checkbox" id="exp-inc-notes" checked /> Lista de notas e pendências</label>
+          </fieldset>
+          <div class="p-2.5 rounded-lg text-xs border" style="background: var(--bg); color: var(--txt2);" id="exp-spec-summary">
+            Saída configurada: <strong>A3 Paisagem (420 × 297 mm)</strong>
+          </div>
+        </div>
+
+        <div class="md-col-span-7 flex flex-col gap-2">
+          <div class="text-xs font-bold" style="color: var(--vale-d);">Prévia proporcional da prancha</div>
+          <div class="flex-1 rounded-xl border p-4 flex items-center justify-center min-h-[240px]" style="background: #E8ECEC;">
+            <div id="exp-sheet-preview" class="bg-white border p-2.5 flex flex-col justify-between gap-2" style="width: 100%; aspect-ratio: 420 / 297; max-height: 290px; border-color: #B0BABA;">
+              <div id="prev-sheet-head" class="flex items-center justify-between pb-1" style="border-bottom: 2px solid var(--vale);">
+                <div class="text-xs font-bold truncate" style="color: var(--vale-d);" id="prev-sheet-title">Abertura de Demanda Corporativa</div>
+                <span class="text-xs font-semibold" style="color: var(--mut);" id="prev-sheet-dim">A3</span>
+              </div>
+              <div id="prev-sheet-svg-slot" class="flex-1 flex items-center justify-center overflow-hidden"></div>
+              <div id="prev-sheet-foot" class="flex items-center justify-between text-xs pt-1 border-t" style="color: var(--mut);">
+                <span>Legenda · Handoffs · SLA</span>
+                <span id="prev-sheet-kpi">Lead time: 36,2 h</span>
+              </div>
+            </div>
+          </div>
+          <div class="flex flex-wrap justify-end gap-2 pt-1">
+            <button type="button" id="btn-do-svg" class="btn btn-secondary">Baixar SVG (vetorial)</button>
+            <button type="button" id="btn-do-png" class="btn btn-secondary">Baixar PNG</button>
+            <button type="button" id="btn-do-print" class="btn btn-gold">Imprimir / Salvar PDF</button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- DIALOG 2: PRÉVIA DO FORMULÁRIO -->
+    <dialog id="dialog-form-preview" closedby="any" aria-labelledby="dlg-form-title">
+      <div class="px-4 py-3 flex items-center justify-between" style="background: var(--vale); color: #FFFFFF;">
+        <div>
+          <div class="text-xs opacity-85">Prévia interativa do formulário</div>
+          <h1 id="dlg-form-title" class="text-sm font-bold">Etapa selecionada</h1>
+        </div>
+        <button type="button" class="btn btn-ghost" data-close-dialog="dialog-form-preview" aria-label="Fechar prévia do formulário" style="color: #FFFFFF;">✕</button>
+      </div>
+      <form id="preview-dynamic-form" class="p-5 overflow-y-auto space-y-4" novalidate>
+        <div id="preview-form-error" class="hidden p-3 rounded-lg text-xs font-semibold" role="alert" style="background: var(--err-bg); color: var(--err); border: 1px solid #F2C8C4;"></div>
+        <div id="preview-form-success" class="hidden p-3 rounded-lg text-xs font-semibold" role="status" style="background: var(--gl); color: var(--ok); border: 1px solid #B6DFDC;"></div>
+        <div id="preview-form-fields" class="grid grid-cols-1 sm-grid-cols-2 gap-3.5"></div>
+        <div class="pt-3 flex justify-end gap-2 border-t">
+          <button type="button" class="btn btn-secondary" data-close-dialog="dialog-form-preview">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Validar envio da etapa</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- DIALOG 3: EXPORTAR BPMN 2.0 XML -->
+    <dialog id="dialog-export-xml" closedby="any" aria-labelledby="dlg-xml-title">
+      <div class="px-4 py-3 flex items-center justify-between" style="background: var(--vale-d); color: #FFFFFF; border-bottom: 3px solid var(--gold);">
+        <h1 id="dlg-xml-title" class="text-sm font-bold">Exportar diagrama BPMN 2.0 (.bpmn)</h1>
+        <button type="button" class="btn btn-ghost" data-close-dialog="dialog-export-xml" aria-label="Fechar exportação XML" style="color: #FFFFFF;">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-3">
+        <p class="text-xs" style="color: var(--mut);">Compatível com <strong>bpmn.io</strong> (bpmn-js). Exporta todos os gateways, boundary timers, tarefas de e-mail, tarefas de agente de IA, notas e extensões de SLA/responsável.</p>
+        <textarea id="xml-output" class="field-textarea font-mono text-xs" rows="15" readonly style="background: #F8FAFA;"></textarea>
+        <div class="flex flex-wrap justify-end gap-2">
+          <button type="button" id="btn-copy-xml" class="btn btn-secondary">Copiar XML</button>
+          <button type="button" id="btn-download-xml" class="btn btn-primary">Baixar arquivo .bpmn</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- DIALOG 4: NOVO FLUXO -->
+    <dialog id="dialog-new-flow" closedby="any" aria-labelledby="dlg-new-title">
+      <div class="px-4 py-3 flex items-center justify-between" style="background: var(--vale); color: #FFFFFF;">
+        <h1 id="dlg-new-title" class="text-sm font-bold">Criar novo fluxo de início</h1>
+        <button type="button" class="btn btn-ghost" data-close-dialog="dialog-new-flow" aria-label="Fechar modal" style="color: #FFFFFF;">✕</button>
+      </div>
+      <form id="form-new-flow" class="p-5 space-y-3">
+        <div>
+          <label class="field-label" for="new-flow-name">Nome do processo: *</label>
+          <input id="new-flow-name" class="field-input" type="text" required placeholder="Ex.: Solicitação de Viagem Corporativa" />
+        </div>
+        <div>
+          <label class="field-label" for="new-flow-area">Área dona: *</label>
+          <input id="new-flow-area" class="field-input" type="text" required placeholder="Ex.: Planejamento Integrado" />
+        </div>
+        <div class="pt-2 flex justify-end gap-2 border-t">
+          <button type="button" class="btn btn-secondary" data-close-dialog="dialog-new-flow">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Criar e abrir no modelador</button>
+        </div>
+      </form>
+    </dialog>
+  </div>
+
+  <div id="print-area"></div>
+  <script src="./app.js"></script>
+</body>
+</html>
